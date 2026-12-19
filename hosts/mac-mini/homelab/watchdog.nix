@@ -6,6 +6,8 @@ let
   label = "system/org.nixos.homelab-vm";
   marker = "${(import ../../homelab/share.nix).location}/.t7-marker";
   state = "/var/lib/homelab-watchdog";
+  # LIMA_HOME/<instance>, as in vm.nix.
+  instance = "/var/lib/homelab/lima/homelab";
 
   watchdog = pkgs.writeShellApplication {
     name = "homelab-watchdog";
@@ -30,6 +32,26 @@ let
       # Booted out by homelab-reboot (or by hand): leave it down.
       if ! /bin/launchctl print ${label} > /dev/null 2>&1; then
         exit 0
+      fi
+
+      # After an unclean host reboot Lima's ha.pid and vz.pid can name a PID
+      # that another process has reused (on 2026-12-15 it was the linux-builder's
+      # qemu). Lima then takes the VM for running and refuses to start, forever.
+      # Both files name the limactl host agent, so when the VM job isn't running,
+      # one that names anything else is stale.
+      if ! /bin/launchctl print ${label} | grep -q '^[[:space:]]*pid = '; then
+        for name in ha vz; do
+          pidfile=${instance}/$name.pid
+          [ -e "$pidfile" ] || continue
+          case "$(ps -o comm= -p "$(cat "$pidfile")" 2>/dev/null || true)" in
+            *limactl*) ;;
+            *)
+              log "removing stale Lima ha/vz pid files and ha.sock"
+              rm -f ${instance}/ha.pid ${instance}/vz.pid ${instance}/ha.sock
+              break
+              ;;
+          esac
+        done
       fi
 
       if [ ! -e ${marker} ]; then
@@ -72,8 +94,9 @@ let
 in
 {
   launchd.daemons.homelab-watchdog = {
+    # `command` adds /bin/wait4path /nix/store; see rest-server in backup.nix.
+    command = "${watchdog}/bin/homelab-watchdog";
     serviceConfig = {
-      ProgramArguments = [ "${watchdog}/bin/homelab-watchdog" ];
       RunAtLoad = true;
       StartInterval = 60;
       StandardOutPath = "/var/log/homelab/watchdog.log";
