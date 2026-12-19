@@ -89,11 +89,22 @@ in
   };
   # A broken or compromised guest can add snapshots, never delete them.
   testBackupRepoAppendOnly = {
-    expr = lib.elem "--append-only" config.launchd.daemons.rest-server.serviceConfig.ProgramArguments;
+    expr = lib.hasInfix " --append-only " config.launchd.daemons.rest-server.command;
     expected = true;
   };
   testRestServerLocalOnly = {
-    expr = lib.elem "127.0.0.1:8000" config.launchd.daemons.rest-server.serviceConfig.ProgramArguments;
+    expr = lib.hasInfix " --listen 127.0.0.1:8000 " config.launchd.daemons.rest-server.command;
+    expected = true;
+  };
+  # At boot launchd runs daemons before /nix is mounted and never retries a
+  # failed spawn; `command` makes nix-darwin wait with /bin/wait4path.
+  testNixDaemonsWaitForStore = {
+    expr = lib.all (d: config.launchd.daemons.${d}.command != null) [
+      "rest-server"
+      "homelab-watchdog"
+      "restic-prune"
+      "restic-check"
+    ];
     expected = true;
   };
 }
