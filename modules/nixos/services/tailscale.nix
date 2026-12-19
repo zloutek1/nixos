@@ -18,6 +18,12 @@ in
         "--advertise-tags=tag:server"
         "--ssh=false"
       ];
+      # A server never looks up tailnet names, and MagicDNS on the guest broke all
+      # DNS: at boot it found no system resolvers to forward to, so nothing
+      # resolved, not even host.lima.internal for the backup (2026-12-19). Keep
+      # the DHCP resolver (Lima's, which also knows host.lima.internal).
+      # extraSetFlags, unlike extraUpFlags, applies on every start.
+      extraSetFlags = [ "--accept-dns=false" ];
       openFirewall = true;
     };
     sops.secrets.tailscale-auth-key = { };

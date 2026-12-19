@@ -43,6 +43,11 @@ in
   # A VM started without the Rosetta share must still boot.
   fileSystems."/run/rosetta".options = [ "nofail" ];
 
+  # The Mac, as Lima's user-mode network always places it. Only Lima's DNS
+  # (192.168.5.2) knows host.lima.internal; pinned so the backup doesn't depend
+  # on whoever owns resolv.conf (MagicDNS once did, see tailscale.nix).
+  networking.hosts."192.168.5.2" = [ "host.lima.internal" ];
+
   # Kernel and systemd output on Lima's serialv.log.
   boot.kernelParams = [ "console=hvc0" ];
   # The LTS kernel, from the binary cache, instead of nixos-lima's latest.
