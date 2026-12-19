@@ -31,8 +31,8 @@ in
         plugins = [ "github.com/caddy-dns/cloudflare@v0.2.4" ];
         hash = "sha256-xRJ5evsAJ2akg47j3Bt6YDXJOgX88B/rKNP50KSVyNY=";
       };
-      # The guest resolves through MagicDNS, which can't find the zone's SOA
-      # for the challenge record, so the DNS-01 solver asks Cloudflare directly.
+      # The DNS-01 solver asks Cloudflare directly for the zone's SOA rather
+      # than whatever resolver the guest has (MagicDNS once couldn't find it).
       virtualHosts = lib.mapAttrs (_: upstream: {
         extraConfig = ''
           tls {

@@ -88,6 +88,22 @@ whenever something feels off.
   through Caddy on the tailnet address with the certificate's days left, and
   the last restic snapshot under 36 h old.
 
+### Status page
+
+`https://status.zloutek1.com` (tailnet only) is Gatus in the guest
+(`modules/nixos/services/status.nix`). It shows, with history:
+
+- every unit of every group (`homelab.groupUnits`), running or not;
+- every probe above, the same scripts `homelab-guest-check` runs;
+- the Mac's rest-server, as the guest sees it.
+
+A root timer (`homelab-status-push`) runs units and probes every 2 minutes
+and pushes the results; anything with no push for 10 minutes turns red. A
+new service shows up by itself once its units are in a group and it declares
+`homelab.checks`. If the page doesn't load, the VM or Caddy is down: run
+`homelab-check` on the Mac. The Mac-only checks (VM daemon, firewall, disk)
+are not on it.
+
 ## Rebooting and macOS updates
 
 Never reboot the Mac directly: that hard-kills the guest. Use:
@@ -161,7 +177,8 @@ needs no re-keying if the key is restored first.
    declares `homelab.checks.<name>`. Every file in `services/` and `groups/`
    is imported automatically.
 2. Enable it in a group (`modules/nixos/groups/<group>.nix`). Add its units
-   to that group's `units` list: that sets `wantedBy`, `partOf` and the slice.
+   to that group's `units` list: that sets `wantedBy`, `partOf`, the slice,
+   and its rows on the status page.
 3. Data:
    - state goes in `/var/lib/<name>`, on the VM disk;
    - user files go under `homelab.storage.files` (the host sets it to

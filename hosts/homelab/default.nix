@@ -23,7 +23,10 @@ in
   homelab.groups.photos.enable = true;
   homelab.services.backup.enable = true;
 
+  homelab.services.status.enable = true;
+
   homelab.services.immich.domain = "photos.zloutek1.com";
+  homelab.services.status.domain = "status.zloutek1.com";
 
   # User files and DB dumps on the T7; databases, thumbnails and the OS stay
   # on the VM disk. The marker is only there when the share really is.

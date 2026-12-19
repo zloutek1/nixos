@@ -11,6 +11,19 @@ let
   cfg = config.homelab;
   inherit (cfg.storage) files marker;
 
+  # Built in: the whole system, and the storage behind `files`.
+  builtinChecks = {
+    "systemd running, no failed units" = ''
+      ${pkgs.systemd}/bin/systemctl is-system-running > /dev/null || {
+        ${pkgs.systemd}/bin/systemctl --failed --no-legend --plain | ${pkgs.coreutils}/bin/cut -d' ' -f1 | ${pkgs.coreutils}/bin/paste -sd' '
+        exit 1
+      }
+    '';
+  }
+  // lib.optionalAttrs (marker != null) {
+    "storage marker visible (${marker})" = "test -e ${marker}";
+  };
+
   # Each probe is its own script, so shellcheck reads it at build time.
   probes = lib.mapAttrs (
     name: text:
@@ -20,16 +33,10 @@ let
         inherit text;
       }
     )
-  ) cfg.checks;
+  ) (builtinChecks // cfg.checks);
 
   guestCheck = pkgs.writeShellApplication {
     name = "homelab-guest-check";
-    # check() calls `running` by name.
-    excludeShellChecks = [ "SC2329" ];
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.systemd
-    ];
     text = ''
       if [ "$(id -u)" -ne 0 ]; then
         exec sudo "$0" "$@"
@@ -45,15 +52,6 @@ let
           failed=1
         fi
       }
-      running() {
-        systemctl is-system-running > /dev/null ||
-          { systemctl --failed --no-legend --plain | cut -d' ' -f1 | paste -sd' '; return 1; }
-      }
-
-      check "systemd running, no failed units" running
-      ${lib.optionalString (
-        marker != null
-      ) "check \"storage marker visible (${marker})\" test -e ${marker}"}
       ${lib.concatStrings (
         lib.mapAttrsToList (name: probe: "check ${lib.escapeShellArg name} ${probe}\n") probes
       )}
@@ -77,6 +75,20 @@ in
         own shellchecked script.
         A probe passes when it exits 0; what it prints is shown next to it.
       '';
+    };
+    checkScripts = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      readOnly = true;
+      default = probes;
+      description = "Every probe, built in or from `checks`, as the path of its script.";
+    };
+    groupUnits = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+      default = { };
+      example = {
+        photos = [ "immich-server" ];
+      };
+      description = "The units of each enabled group, for the status page.";
     };
     # Where services keep user files (photos, saves) and DB dumps. A host can
     # put them on an external volume; by default they stay on the system disk.
