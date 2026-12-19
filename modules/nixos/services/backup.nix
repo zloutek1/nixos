@@ -30,6 +30,13 @@ in
         "/etc/ssh/ssh_host_ed25519_key"
         "/etc/ssh/ssh_host_ed25519_key.pub"
       ];
+      # virtiofs hands out new inode and ctime numbers between runs, so restic
+      # took every file for changed and re-read all ~70 GiB nightly. Compare
+      # size and mtime only.
+      extraBackupArgs = [
+        "--ignore-inode"
+        "--ignore-ctime"
+      ];
       # After Immich's 02:00 dump.
       timerConfig = {
         OnCalendar = "03:00";
@@ -41,7 +48,7 @@ in
           test -e ${marker} || { echo "no ${marker}" >&2; exit 1; }
         ''
         + ''
-          newest=$(find ${dumps} -type f -mmin -$((26 * 60)) | head -1)
+          newest=$(find ${dumps} -type f -name '*.sql.gz' -mmin -$((26 * 60)) | head -1)
           test -n "$newest" || { echo "no DB dump under 26 h old in ${dumps}" >&2; exit 1; }
         '';
     };

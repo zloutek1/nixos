@@ -16,6 +16,8 @@ in
   config = lib.mkIf cfg.enable {
     homelab.services.immich.enable = true;
 
+    homelab.groupUnits.photos = units;
+
     systemd.targets.homelab-photos.wantedBy = [ "multi-user.target" ];
     systemd.slices.homelab-photos = { };
     systemd.services = lib.genAttrs units (_: {

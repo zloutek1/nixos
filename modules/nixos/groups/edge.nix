@@ -14,6 +14,8 @@ in
     homelab.services.tailscale.enable = true;
     homelab.services.caddy.enable = true;
 
+    homelab.groupUnits.edge = units;
+
     systemd.targets.homelab-edge.wantedBy = [ "multi-user.target" ];
     systemd.slices.homelab-edge = { };
     systemd.services = lib.genAttrs units (_: {
